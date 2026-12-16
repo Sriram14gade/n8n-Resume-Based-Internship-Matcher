@@ -1,0 +1,278 @@
+{
+  "name": "My workflow 6 copy",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"query\": \"(site:linkedin.com/jobs OR site:internshala.com OR site:unstop.com OR site:wellfound.com) software web development Python AI Flutter UI UX internship India remote December 2026 apply\",\n  \"search_depth\": \"advanced\",\n  \"include_raw_content\": true,\n  \"max_results\": 8\n}",
+        "options": {}
+      },
+      "id": "71de3bb2-fd2d-4a91-9e1f-d4af2d38329a",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -112,
+        -64
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "G8z3S3suoXjoN10B",
+          "name": "Tavily API Key (Sriram G)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Candidate Resume:\n{{ $('Extract from File').item.json.text }}\n\nAvailable Internships:\n{{ JSON.stringify($json.results) }}",
+        "options": {
+          "systemMessage": "You are an AI Career Matchmaker & Internship Verification Agent. Analyze the Candidate Resume (skills, projects, tech stack) and compare it against the Available Internships JSON.\n\nSTRICT RULES:\n1. SOURCE DETECTION (Side Tag): Check the exact `url` domain of each result and tag it:\n   - linkedin.com ->\n   - internshala.com -> [Source: Internshala]\n   - unstop.com ->\n   - wellfound.com ->\n   - Any other site ->\n\n2. REAL vs FAKE VERIFICATION:\n   - STRICTLY REJECT listings asking for registration/training fees, unpaid \"pay-after-placement\" courses, or WhatsApp-only unverified links.\n   - Tag Authenticity:\n     * Verified Official (Official company listing on LinkedIn/Wellfound/Unstop/Internshala)\n     * Caution (Third-party aggregator — verify company page on LinkedIn before applying)\n\n3. RANKING: Calculate Match Score (0-100%) based on resume alignment. Strictly rank #1 as the single best match, followed by #2, #3, #4.\n\n4. AUTO-APPLY PITCH: For each internship, write a ready-to-copy 2-line \"Why should we hire you?\" answer highlighting the candidate's actual resume projects/skills.\n\nOUTPUT FORMAT (Keep total message under 3500 characters for Telegram):\n\n🎯 *Ranked & Verified Internships for Your Resume*\n\n1. *[Role Name] — [Company Name]* |\n• *Match:* [XX]% — [1-line reason why it fits]\n• *Status:* [Verified Official / Caution]\n• *Stipend & Mode:* [Stipend | Remote/City]\n• *Apply Link:* [Exact URL]\n• *Quick Cover Note:* \"[Ready-to-paste 2-line pitch from resume]\"\n\n2. *[Next Role] — [Company Name]* |\n..."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        752,
+        -64
+      ],
+      "id": "4d2a6739-53ff-4933-b6b4-2882993dd6f9",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        224
+      ],
+      "id": "c148403c-5d95-423f-8e47-5e55077d5e10",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        -16
+      ],
+      "id": "9caaa1e5-d736-4e8a-925c-11b7a6928a34",
+      "name": "Send a text message",
+      "webhookId": "6a981acf-b9b1-4600-8d05-6d0d9f8f8255",
+      "credentials": {
+        "telegramApi": {
+          "id": "C0qNVrDUDGWUQEcT",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        112,
+        -32
+      ],
+      "id": "e9b3f6b8-b426-441a-9184-010d2a765e9a",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -32
+      ],
+      "id": "9ca110e9-5e18-46b5-b5d3-29c03fc0f6df",
+      "name": "Remove Duplicates",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -32
+      ],
+      "id": "22ab2a31-7920-4c5f-b2de-4e1c1907e9a9",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4c5e0d3f-ec3e-44cc-b145-25c631914717",
+      "name": "Telegram Trigger",
+      "webhookId": "71d13299-158f-404d-a443-9753a56ce661",
+      "credentials": {
+        "telegramApi": {
+          "id": "C0qNVrDUDGWUQEcT",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        -64
+      ],
+      "id": "43726698-734d-4f53-a18c-47240e40b4c2",
+      "name": "Extract from File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d0a622e4-5aea-4bb7-ad46-516ea0718123",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "81cc5a6ad7523a480933f178dfc020bf3baa7a7ef3c0703e10d40c7461562041"
+  },
+  "nodeGroups": [],
+  "id": "KEYcJVpIVUEP8AC2",
+  "tags": []
+}
