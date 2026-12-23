@@ -2,27 +2,11 @@
 
 An AI-Powered Internship Discovery, Resume Matching & Scam Detection Automation System
 
-An intelligent, resume-driven automation system built using n8n, Google Gemini, Tavily Search API, and Telegram that simplifies internship discovery through AI-powered resume analysis, real-time opportunity sourcing, relevance scoring, and authenticity screening.
+An n8n automation workflow built using Google Gemini, Tavily Search API, and Telegram. It accepts a resume PDF in Telegram, searches for internship listings, and returns AI-ranked suggestions. This repository contains the workflow export and documentation, not a standalone web application.
 
 Candidates can upload their PDF resumes directly through Telegram. The workflow automatically extracts candidate information, identifies technical skills and projects, discovers relevant internship opportunities, evaluates skill alignment, filters suspicious listings, and delivers a ranked list of opportunities with application links and personalized cover notes.
 
 The goal is to make internship discovery smarter, faster, and more transparent through AI-powered workflow automation.
-
----
-
-📸 Workflow & Live Output Preview
-
-1. n8n Automation Workflow
-
-Visual representation of the complete automation pipeline.
-
-"n8n Workflow Canvas" (./workflow-canvas.png)
-
-2. Telegram Bot Output
-
-Example of AI-generated internship recommendations, match scores, and application information.
-
-"Telegram Bot Output" (./telegram-output.png)
 
 ---
 
@@ -45,23 +29,20 @@ Example of AI-generated internship recommendations, match scores, and applicatio
   - Wellfound
 - Retrieves relevant job descriptions, source URLs, and available listing information.
 
-🛡️ 3. Internship Authenticity & Scam Screening
+🛡️ 3. Source and Fee-Risk Screening
 
-- Evaluates internship descriptions and application URLs.
-- Identifies suspicious fee-based training programs and misleading opportunities.
-- Flags potentially unverified or suspicious listings.
-- Classifies opportunities using:
-  - Verified Official
-  - Caution
-- Provides source platform information for better transparency.
+- Accepts application URLs only over HTTPS from LinkedIn, Internshala, Unstop, or Wellfound domains.
+- Flags listings whose search snippets mention fees or certain payment requests, and withholds those application links.
+- Labels every result **UNVERIFIED**. An allowlisted domain and an AI assessment do not establish that an employer or listing is authentic.
+- Treats resume and search-result text as untrusted input; model output can select only IDs from the filtered search results.
 
-Note: Verification labels indicate automated screening results, not guaranteed employer authenticity.
+This is a screening aid, not a guarantee of employer authenticity. Fee detection is a conservative keyword heuristic and can produce false positives or miss indirect payment requests.
 
 🧠 4. AI-Powered Resume Matching & Ranking
 
 - Uses Google Gemini through the n8n AI Agent.
 - Compares candidate skills, projects, and experience against internship requirements.
-- Generates a match score between 0–100%.
+- Generates an AI-estimated match score between 0–100%.
 - Ranks opportunities from highest to lowest relevance.
 - Ensures the #1 recommendation represents the strongest skill alignment.
 
@@ -99,6 +80,10 @@ The workflow follows a structured automation pipeline:
            (PDF Extraction)
                  |
                  ▼
+          Build Search Query
+           (Skill Terms)
+                 |
+                 ▼
            HTTP Request
           (Tavily Search API)
                  |
@@ -117,17 +102,16 @@ The workflow follows a structured automation pipeline:
            Aggregate
                  |
                  ▼
+       Filter URLs and
+       fee-risk signals
+                 |
+                 ▼
           Google Gemini
              AI Agent
                  |
-        ┌────────┴────────┐
-        ▼                 ▼
-   Skill Matching    Scam Screening
-        |                 |
-        └────────┬────────┘
-                 |
                  ▼
-         Match Score & Ranking
+       Validate selected IDs,
+       source links, and labels
                  |
                  ▼
        Personalized Cover Note
@@ -152,6 +136,22 @@ HTTP Request| API integration and data retrieval
 PDF Extraction| Resume text extraction
 JavaScript Expressions| Dynamic data handling and chat routing
 
+## 🔐 Setup and Security
+
+1. Import `resume-internship-matcher-workflow . json` into your n8n instance.
+2. Configure credentials in n8n for Tavily, Google Gemini, and Telegram. The workflow export contains credential references, not API keys; credential IDs may need to be reselected after import.
+3. Configure n8n execution-data retention so resume text and model outputs are not retained longer than necessary. Restrict access to the workflow and execution logs.
+4. Test with a non-sensitive sample PDF and verify that the Telegram bot responds in the intended private chat before enabling it for users.
+
+The workflow requests Tavily search snippets only (`include_raw_content` is disabled), filters links to HTTPS on the supported domains, and renders links from filtered search results rather than model output. Search result snippets remain untrusted data and are still sent to Gemini for matching.
+
+## ⚠️ Scope and Limitations
+
+- This repository contains an n8n workflow only. It does not contain user accounts, a web dashboard, database, responsive frontend, public API, hosting configuration, or a public deployment.
+- Search terms are selected from a fixed skill vocabulary; resumes using unlisted skill terminology fall back to a general software-development query.
+- Verification is not independent company verification. All listings remain unverified, and the fee-language filter is heuristic.
+- The workflow requires valid n8n credentials and a configured n8n instance. Those credentials and a live instance were not available in this repository, so live Telegram, Gemini, and Tavily execution has not been verified here.
+
 ---
 
 ⚙️ Core Automation Logic
@@ -164,7 +164,7 @@ The Extract From File node converts the PDF into readable text for AI processing
 
 Opportunity Discovery
 
-Tavily Search API retrieves internship-related search results based on the candidate's skills and relevant job categories.
+The workflow extracts up to five matching terms from a fixed skill vocabulary and sends only those terms (not the full resume) to Tavily with the supported job-source domains.
 
 AI Evaluation
 
