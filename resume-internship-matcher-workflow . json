@@ -43,6 +43,60 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8879ed01-a95b-4235-ad51-4fde9f689945",
+              "leftValue": "={{ $json.message.document.mime_type }}",
+              "rightValue": "application/pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -200,
+        0
+      ],
+      "id": "0a9b0a7f-d37e-4e51-98cc-89cd59d2b155",
+      "name": "Validate Resume Upload"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "Please upload your resume as a PDF document so I can analyze it.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        160
+      ],
+      "id": "5d792e55-4865-4db4-bf1d-963cf76fffb6",
+      "name": "Invalid Resume Reply",
+      "credentials": {
+        "telegramApi": {
+          "id": "C0qNVrDUDGWUQEcT",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "const raw = String($json.output ?? \"\").trim();\nconst start = raw.indexOf(\"{\");\nconst end = raw.lastIndexOf(\"}\");\nif (start < 0 || end < start) throw new Error(\"Gemini returned no valid JSON recommendation payload\");\nlet response;\ntry { response = JSON.parse(raw.slice(start, end + 1)); } catch (error) { throw new Error(\"Gemini returned malformed recommendation JSON\", { cause: error }); }\nif (!response || !Array.isArray(response.matches)) throw new Error(\"Gemini recommendation payload is missing the matches array\");\nconst sourceResults = $(\"Prepare Opportunities\").first().json.results;\nconst byId = new Map(sourceResults.map(item => [item.id, item]));\nconst clean = value => String(value ?? \"\").replaceAll(\"\\n\", \" \").replaceAll(\"\\r\", \" \").replaceAll(\"http://\", \"\").replaceAll(\"https://\", \"\").slice(0, 240);\nconst seen = new Set();\nconst sections = [];\nfor (const match of response.matches) {\n  if (!match || typeof match.id !== \"string\" || seen.has(match.id) || !byId.has(match.id)) continue;\n  const item = byId.get(match.id);\n  const score = Number(match.score);\n  if (!Number.isFinite(score)) continue;\n  seen.add(match.id);\n  const lines = [String(sections.length + 1) + \". \" + clean(item.title), \"Match: \" + Math.max(0, Math.min(100, Math.round(score))) + \"% — \" + clean(match.reason), \"Source: \" + item.source, \"Verification: UNVERIFIED. The source domain is allowlisted, but the employer and listing were not independently confirmed.\"];\n  if (item.feeWarning) lines.push(\"Risk: Possible fee-related language detected; application link withheld. Do not pay to apply.\");\n  else lines.push(\"Apply: \" + item.url);\n  if (match.pitch) lines.push(\"Application note: \" + clean(match.pitch));\n  sections.push(lines.join(\"\\n\"));\n  if (sections.length === 5) break;\n}\nconst message = sections.length ? \"Internship matches (automated suggestions; verify details before applying)\\n\\n\" + sections.join(\"\\n\\n\") : \"No suitable listings from the allowed HTTPS source domains were available in this search. No opportunity has been independently verified.\";\nreturn [{ json: { message: message.slice(0, 3500) } }];"
       },
@@ -307,7 +361,25 @@
       "main": [
         [
           {
+            "node": "Validate Resume Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Resume Upload": {
+      "main": [
+        [
+          {
             "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Resume Reply",
             "type": "main",
             "index": 0
           }

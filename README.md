@@ -76,6 +76,9 @@ The workflow follows a structured automation pipeline:
           (PDF Resume Upload)
                  |
                  ▼
+       Validate PDF MIME type
+                 |
+                 ▼
           Extract From File
            (PDF Extraction)
                  |
@@ -141,7 +144,7 @@ JavaScript Expressions| Dynamic data handling and chat routing
 1. Import `resume-internship-matcher-workflow . json` into your n8n instance.
 2. Configure credentials in n8n for Tavily, Google Gemini, and Telegram. The workflow export contains credential references, not API keys; credential IDs may need to be reselected after import.
 3. Configure n8n execution-data retention so resume text and model outputs are not retained longer than necessary. Restrict access to the workflow and execution logs.
-4. Test with a non-sensitive sample PDF and verify that the Telegram bot responds in the intended private chat before enabling it for users.
+4. The workflow rejects non-PDF Telegram messages with an upload instruction. Test with a non-sensitive sample PDF and verify that the bot responds in the intended private chat before enabling it for users.
 
 The workflow requests Tavily search snippets only (`include_raw_content` is disabled), filters links to HTTPS on the supported domains, and renders links from filtered search results rather than model output. Search result snippets remain untrusted data and are still sent to Gemini for matching.
 
@@ -158,7 +161,7 @@ The workflow requests Tavily search snippets only (`include_raw_content` is disa
 
 Resume Processing
 
-The Telegram Trigger receives the candidate's PDF resume and downloads it as binary data.
+The Telegram Trigger downloads candidate documents; a MIME-type check routes non-PDF messages to an upload instruction before PDF extraction.
 
 The Extract From File node converts the PDF into readable text for AI processing.
 
